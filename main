@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dasbor Pantura 3D: Tanah Turun vs Laut Naik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,600;7..72,700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root{
+  --bg:#eef2f6;--card:#ffffff;--card-soft:#f8fafc;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;
+  --down:#dc2626;--down-soft:rgba(220,38,38,0.1);
+  --up:#0284c7;--up-soft:rgba(2,132,199,0.1);
+  --rel:#d97706;--rel-soft:rgba(217,119,6,0.12);
+  --sea:#d8ecfa;--land:#ebe7dc;--coast:#6488a6;
+  --hh:#b45309;--ok:#15803d;--ok-soft:rgba(21,128,61,0.1);
+  --radius-lg:20px;--radius-md:14px;--radius-pill:999px;
+  --shadow:0 4px 20px -2px rgba(15,23,42,0.06),0 1px 3px rgba(15,23,42,0.04);
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#090d14;--card:#111827;--card-soft:#182234;--ink:#f1f5f9;--mute:#94a3b8;--line:#1e293b;
+    --down:#f87171;--down-soft:rgba(248,113,113,0.14);
+    --up:#38bdf8;--up-soft:rgba(56,189,248,0.14);
+    --rel:#fbbf24;--rel-soft:rgba(251,191,36,0.14);
+    --sea:#0f2538;--land:#1e2620;--coast:#476985;
+    --hh:#facc15;--ok:#4ade80;--ok-soft:rgba(74,222,128,0.14);
+    --shadow:0 8px 28px -4px rgba(0,0,0,0.45);
+    color-scheme:dark
+  }
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:Literata,Georgia,serif;font-variant-numeric:tabular-nums}
+
+/* Top Floating Glass Bar */
+.bar{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:25;
+  background:rgba(255,255,255,0.88);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;
+  padding:10px max(2.5vw,16px)
+}
+@media(prefers-color-scheme:dark){.bar{background:rgba(17,24,39,0.88)}}
+.brand{margin-right:auto}
+.brand b{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-0.01em}
+.brand .tag{font-size:11px;font-weight:600;padding:2px 9px;border-radius:var(--radius-pill);background:var(--up-soft);color:var(--up)}
+.brand span{display:block;font-size:12.5px;color:var(--mute)}
+
+button{
+  font:inherit;min-height:40px;padding:0 16px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  cursor:pointer;border-radius:var(--radius-pill);
+  transition:all .18s ease
+}
+button:hover{border-color:var(--mute);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--up);outline-offset:2px}
+#play{min-width:108px;font-weight:600;background:var(--ink);color:var(--card);border-color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,0.12)}
+
+.yr{text-align:center;min-width:6.5ch;background:var(--card-soft);padding:4px 12px;border-radius:var(--radius-md);border:1px solid var(--line)}
+.yr b{display:block;font-size:24px;line-height:1.05}
+.yr small{font-size:11px;color:var(--mute);font-weight:500}
+.sl{flex:1 1 200px;max-width:380px}
+input[type=range]{width:100%;accent-color:var(--down);height:36px;cursor:pointer}
+
+/* Main Grid */
+.grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;padding:20px max(2.5vw,16px);max-width:1580px;margin:0 auto}
+.rail{display:flex;flex-direction:column;gap:16px}
+.rail-box{background:var(--card);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.rail h2,.card h2{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--mute);margin:0 0 10px}
+
+.seg{display:grid;gap:8px}
+.seg button{
+  text-align:left;min-height:58px;padding:9px 14px;line-height:1.3;
+  border-radius:var(--radius-md);border:1.5px solid var(--line);background:var(--card-soft);font-weight:600
+}
+.seg button small{display:block;color:var(--mute);font-weight:400;font-size:11.5px;margin-top:2px}
+.seg button[aria-pressed=true]{border-color:var(--down);background:var(--down-soft);box-shadow:0 2px 10px rgba(220,38,38,0.1)}
+
+.spd{display:flex;background:var(--card-soft);padding:3px;border-radius:var(--radius-pill);border:1px solid var(--line)}
+.spd button{flex:1;border:0;border-radius:var(--radius-pill);min-height:34px;background:transparent;font-weight:600;font-size:13px}
+.spd button[aria-pressed=true]{background:var(--ink);color:var(--card);box-shadow:0 2px 6px rgba(0,0,0,0.15)}
+
+.fb{display:flex;align-items:center;gap:10px}.fb input{flex:1}.fb b{min-width:6.5ch;text-align:right;font-size:15px}
+
+.tool{
+  font-size:12.5px;color:var(--mute);background:var(--card-soft);
+  padding:9px 12px;border-radius:var(--radius-md);margin:0 0 8px;
+  border-left:3px solid var(--line)
+}
+.tool:last-child{margin-bottom:0}
+.tool b{display:block;color:var(--ink);font-size:13.5px;font-weight:600;margin-bottom:1px}
+.tool.t-up{border-left-color:var(--up)}
+.tool.t-down{border-left-color:var(--down)}
+.tool.t-rel{border-left-color:var(--rel)}
+
+/* Content Area */
+.content{display:grid;gap:18px;align-content:start}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi>div{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:14px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden
+}
+.kpi .l{font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;justify-content:space-between}
+.kpi .sub-l{font-size:11.5px;color:var(--mute);margin-top:3px}
+.kpi .v{font-size:clamp(22px,2.3vw,30px);font-weight:700;line-height:1.15;margin-top:4px;white-space:nowrap}
+.u{color:var(--up)}.d{color:var(--down)}.g{color:var(--ok)}.r{color:var(--rel)}
+
+.row2{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:18px}
+.row3{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px 18px;box-shadow:var(--shadow)}
+.card svg{display:block;width:100%;height:auto}
+svg text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round}
+
+/* 3D Viewer Container */
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.card-head h2{margin:0}
+.cam-btns{display:flex;flex-wrap:wrap;gap:5px}
+.cam-btns button{min-height:30px;padding:3px 11px;font-size:12px;font-weight:600;background:var(--card-soft)}
+.cam-btns button.active{background:var(--ink);color:var(--card);border-color:var(--ink)}
+
+#view3d-wrap{
+  position:relative;width:100%;height:480px;border-radius:var(--radius-md);
+  overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(circle at 30% 20%, #e0f2fe 0%, #bae6fd 45%, #dbeafe 100%)
+}
+@media(prefers-color-scheme:dark){
+  #view3d-wrap{background:radial-gradient(circle at 30% 20%, #162a42 0%, #0d1929 55%, #09111e 100%)}
+}
+#view3d-wrap canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
+#view3d-wrap canvas:active{cursor:grabbing}
+
+.hud3d{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-size:12px;gap:6px;flex-wrap:wrap}
+.hud-pill{
+  background:rgba(255,255,255,0.94);color:#0f172a;padding:5px 12px;
+  border-radius:var(--radius-pill);backdrop-filter:blur(8px);
+  box-shadow:0 2px 10px rgba(0,0,0,0.08);font-weight:700;display:inline-flex;align-items:center;gap:6px
+}
+.hud-pill.slr{border:1.5px solid #0284c7;color:#0369a1}
+.hud-pill.rel{border:1.5px solid #d97706;color:#b45309}
+.hud-pill.sub{border:1.5px solid #dc2626;color:#b91c1c}
+@media(prefers-color-scheme:dark){
+  .hud-pill{background:rgba(15,23,42,0.9);color:#f1f5f9}
+  .hud-pill.slr{border-color:#38bdf8;color:#7dd3fc}
+  .hud-pill.rel{border-color:#fbbf24;color:#fde68a}
+  .hud-pill.sub{border-color:#f87171;color:#fecaca}
+}
+
+/* Interactive Inspector Strip under 3D */
+.inspector{
+  margin-top:12px;padding:12px 14px;border-radius:var(--radius-md);
+  background:var(--card-soft);border:1px solid var(--line);
+  display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center
+}
+.insp-pills{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.insp-pills button{min-height:30px;padding:3px 11px;font-size:12px;font-weight:600;background:var(--card)}
+.insp-pills button[aria-pressed=true]{background:var(--up);color:#fff;border-color:var(--up)}
+.insp-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--card);border:1px solid var(--line)}
+.insp-body b{display:block;font-size:13.5px;color:var(--ink)}
+.insp-body p{margin:2px 0 0;font-size:12.5px;color:var(--mute);line-height:1.45}
+
+.hud-legend{
+  position:absolute;bottom:10px;left:12px;display:flex;flex-wrap:wrap;gap:8px;
+  font-size:11px;background:rgba(255,255,255,0.9);color:#0f172a;
+  padding:5px 11px;border-radius:var(--radius-pill);pointer-events:none;backdrop-filter:blur(6px)
+}
+@media(prefers-color-scheme:dark){.hud-legend{background:rgba(15,23,42,0.88);color:#cbd5e1}}
+.hud-legend span{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hud-hint{
+  position:absolute;bottom:10px;right:12px;font-size:11px;color:var(--mute);
+  background:rgba(255,255,255,0.88);padding:4px 10px;border-radius:var(--radius-pill);pointer-events:none
+}
+@media(prefers-color-scheme:dark){.hud-hint{background:rgba(15,23,42,0.88)}}
+
+/* Map Styles */
+.map-box{position:relative;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;background:var(--sea)}
+.map-pin{cursor:pointer;transition:transform .15s}
+.map-pin:hover{opacity:.88}
+.map-meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:8px;gap:8px;flex-wrap:wrap}
+.badge-loc{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink)}
+
+/* Critical Milestone Box */
+.milestones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ms-item{background:var(--card-soft);padding:8px 11px;border-radius:var(--radius-md);border:1px solid var(--line)}
+.ms-item small{display:block;font-size:11px;color:var(--mute)}
+.ms-item b{font-size:13.5px;color:var(--ink)}
+
+.status{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin:0 0 4px}
+.share{display:flex;height:14px;border-radius:var(--radius-pill);overflow:hidden;gap:2px;margin:8px 0 5px}.share i{display:block;height:100%}
+.sd{background:var(--down)}.su{background:var(--up)}
+.sh{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600}
+
+.cmp button{
+  display:grid;grid-template-columns:minmax(0,135px) minmax(0,1fr) 74px;gap:10px;
+  align-items:center;width:100%;text-align:left;border:1.5px solid transparent;
+  border-radius:var(--radius-md);min-height:50px;padding:6px 10px;margin-bottom:6px;
+  font-size:13px;background:var(--card-soft)
+}
+.cmp button[aria-pressed=true]{border-color:var(--down);background:var(--down-soft)}
+.trk{height:14px;background:var(--bg);border-radius:var(--radius-pill);overflow:hidden;display:flex;gap:2px}.trk i{display:block;height:100%}
+.cmp .t{font-size:13px;text-align:right;font-weight:700}
+
+details summary{cursor:pointer;font-weight:700;font-size:14px;min-height:32px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{border-bottom:2px solid var(--ink)}
+ul{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:var(--mute)}li{margin-bottom:4px}
+
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}.rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.row2,.row3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sl{max-width:none}#view3d-wrap{height:370px}.milestones{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">
+    <b>Pantura: Tanah Turun atau Laut Naik? <span class="tag">Model 3D Organik &amp; Mistar Elevasi</span></b>
+    <span>Koridor Pesisir Semarang–Demak • Proyeksi Linear 2026–2051</span>
+  </div>
+  <button id="play" aria-label="Putar animasi">▶ Putar</button>
+  <button id="reset">Ulang</button>
+  <div class="yr"><b class="num" id="yr">2026</b><small id="tt">tahun ke-0,0</small></div>
+  <div class="sl"><input id="slider" type="range" min="0" max="25" step="0.1" value="0" aria-label="Tahun proyeksi"></div>
+</div>
+
+<div class="grid">
+<aside class="rail">
+  <div class="rail-box">
+    <h2>1. Skenario &amp; Lokasi GNSS</h2>
+    <div class="seg" id="seg"></div>
+  </div>
+  <div class="rail-box">
+    <h2>2. Tinggi Jagaan Awal Tanggul</h2>
+    <label class="fb"><input id="f0" type="range" min="0" max="150" step="10" value="100" aria-label="Tinggi jagaan awal"><b class="num" id="f0o">100 cm</b></label>
+    <small style="display:block;color:var(--mute);font-size:11.5px;margin-top:4px">Total tinggi tanggul = HHWL (58 cm) + jagaan awal.</small>
+  </div>
+  <div class="rail-box">
+    <h2>3. Kecepatan Simulasi</h2>
+    <div class="spd" id="spd"><button data-s="1" aria-pressed="false">1×</button><button data-s="2" aria-pressed="true">2×</button><button data-s="4" aria-pressed="false">4×</button></div>
+  </div>
+  <div class="rail-box">
+    <h2>Pemisahan Sensor Geodetik</h2>
+    <p class="tool t-up"><b>Satelit Altimetri (Absolut)</b>Mengukur elevasi muka laut terhadap elipsoid/geoid; bebas dari gerak turun tanah.</p>
+    <p class="tool t-down"><b>Stasiun GNSS (Vertikal Tanah)</b>Mengukur laju kompaksi aluvial &amp; subsidensi daratan secara langsung.</p>
+    <p class="tool t-rel"><b>Tide Gauge &amp; Tanggul (Relatif)</b>Berdiri di atas tanah yang amblas sehingga merekam jumlah keduanya ($\Delta\text{SLR} + \Delta\text{Sub}$).</p>
+  </div>
+</aside>
+
+<main class="content">
+  <div class="kpi" role="group" aria-label="Ringkasan">
+    <div>
+      <div class="l">Sea Level Rise <span>▲ Naik</span></div>
+      <div class="v num u" id="cSea">+0,0 cm</div>
+      <div class="sub-l" id="rSea">+0,552 cm/tahun (altimetri)</div>
+    </div>
+    <div>
+      <div class="l">Land Subsidence <span>▼ Turun</span></div>
+      <div class="v num d" id="cLand">−0,0 cm</div>
+      <div class="sub-l" id="rLand">−7,796 cm/tahun (GNSS)</div>
+    </div>
+    <div>
+      <div class="l">Kenaikan Relatif <span>▲+▼</span></div>
+      <div class="v num r" id="cRel">+0,0 cm</div>
+      <div class="sub-l" id="rRel">Terbaca di tide gauge</div>
+    </div>
+    <div>
+      <div class="l">Sisa Jagaan Tanggul</div>
+      <div class="v num g" id="cFb">100 cm</div>
+      <div class="sub-l" id="rFb">Puncak tanggul 158 cm</div>
+    </div>
+  </div>
+
+  <div class="row2">
+    <!-- KIRI: VISUALISASI PENAMPANG 3D ORGANIK + MISTAR UKUR CM -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Penampang Pesisir 3D &amp; Mistar Ukur Sentimeter (Skala 1:1)</h2>
+        <div class="cam-btns">
+          <button type="button" onclick="setCam('iso')">Isometrik</button>
+          <button type="button" onclick="setCam('side')">Potongan</button>
+          <button type="button" onclick="setCam('top')">Atas</button>
+          <button type="button" id="btnLabels" class="active" onclick="toggleLabels()">Label 3D</button>
+        </div>
+      </div>
+      <div id="view3d-wrap">
+        <div class="hud3d">
+          <span class="hud-pill slr" id="hud-sea">▲ SLR Naik: +0,0 cm</span>
+          <span class="hud-pill rel" id="hud-rel">◆ Relatif: +0,0 cm</span>
+          <span class="hud-pill sub" id="hud-gnss">▼ Tanah Turun: −0,0 cm</span>
+        </div>
+        <div class="hud-legend">
+          <span><i class="dot" style="background:#facc15"></i>Batas HHWL (+58 cm)</span>
+          <span><i class="dot" style="background:#0284c7"></i>SLR Naik (cm)</span>
+          <span><i class="dot" style="background:#dc2626"></i>Tanah Turun (cm)</span>
+          <span><i class="dot" style="background:#64748b"></i>Mistar Acuan 2026</span>
+        </div>
+        <div class="hud-hint">Drag: putar 360° • Scroll: zoom</div>
+      </div>
+
+      <!-- Panel Penjelasan Komponen 3D -->
+      <div class="inspector" id="inspector">
+        <div class="insp-pills" id="inspPills">
+          <button data-k="slr" aria-pressed="true">1. Sea Level Rise (Biru)</button>
+          <button data-k="sub" aria-pressed="false">2. Land Subsidence (Merah)</button>
+          <button data-k="rel" aria-pressed="false">3. Tide Gauge (Relatif)</button>
+          <button data-k="drain" aria-pressed="false">4. Drainase &amp; Limpasan Rob</button>
+        </div>
+        <div class="insp-icon" id="inspIcon">🛰️</div>
+        <div class="insp-body">
+          <b id="inspTitle">Sea Level Rise (+0,552 cm/tahun) — Gerak Muka Laut Absolut</b>
+          <p id="inspDesc">Diukur oleh satelit altimetri terhadap kerangka referensi global. Lihat kapsul biru &amp; garis penunjuk biru pada mistar elevasi di tengah pantai yang naik ke atas 0 cm (+13,8 cm dalam 25 tahun).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- KANAN: LOKASI GEOSPASIAL + GRAFIK KUMULATIF -->
+    <div style="display:grid;gap:18px;align-content:start">
+      <div class="card">
+        <h2>Peta Lokasi &amp; Zona Rawan Rob (Semarang–Demak)</h2>
+        <div class="map-box">
+          <svg id="mapSvg" viewBox="0 0 520 225" role="img" aria-label="Peta lokasi Semarang Demak"></svg>
+        </div>
+        <div class="map-meta">
+          <span class="badge-loc" id="locTitle">📍 B061 • Genuk – Sayung (Semarang–Demak)</span>
+          <span class="num" id="locCoord">6,952° LS, 110,482° BT</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kontribusi Kumulatif: Tanah Turun vs Laut Naik (cm)</h2>
+        <svg id="chart" viewBox="0 0 520 215" role="img" aria-label="Grafik area bertumpuk"></svg>
+        <div class="share" id="share"></div>
+        <div class="sh" id="shl"></div>
+        <div class="milestones">
+          <div class="ms-item"><small>Tahun Tanggul Terlampaui</small><b class="num" id="msOvertop">Tahun 2044 (ke-18,0)</b></div>
+          <div class="ms-item"><small>Rasio Tanah Turun vs Laut Naik</small><b class="num" id="msRatio">14,1× lebih cepat</b></div>
+        </div>
+        <p class="status" id="stat" style="margin-top:10px"></p>
+        <p style="font-size:12.5px;color:var(--mute);margin:0" id="verdict"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row3">
+    <div class="card cmp"><h2 id="cmpT">Perbandingan Tiga Skenario Sekaligus</h2><div id="cmp"></div></div>
+    <details class="card" open><summary>Referensi Ilmiah &amp; Parameter Model</summary>
+      <table><tr><th>Sumber Pustaka</th><th>Parameter &amp; Nilai</th></tr>
+      <tr><td>Setianingsih dkk. (2018)</td><td>Kenaikan muka laut absolut +5,52 mm/tahun (altimetri 2006–2016)</td></tr>
+      <tr><td>Istiqomah dkk. (2020)</td><td>Penurunan tanah 1,795 cm/thn (T447) hingga 7,796 cm/thn (B061)</td></tr>
+      <tr><td>Rahili dkk. (2023)</td><td>Penurunan tanah Tanjung Emas 9,03 cm/thn; HHWL − MSL = 58 cm</td></tr></table>
+      <ul><li><b>Mistar Ukur 3D di Garis Pantai:</b> Angka <b>0 cm</b> adalah acuan MSL &amp; elevasi tanah awal tahun 2026. Penunjuk <b>biru</b> menunjukkan berapa cm muka laut naik ke atas 0 cm, sedangkan penunjuk <b>merah</b> menunjukkan berapa cm daratan turun ke bawah 0 cm.</li>
+      <li><b>Drainase Gravitasi:</b> Ketika elevasi tanah turun jauh di bawah muka laut, saluran drainase di balik tanggul kehilangan kemiringan gravitasi sehingga air hujan dan limpasan rob terjebak (perlu sistem polder &amp; pompa).</li></ul>
+    </details>
+  </div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const SLR=0.552,HH=58,MAXC=250;
+const SC=[
+  {
+    n:'Subsidensi terendah',s:'T447',sub:1.795,
+    loc:'Tugu / Semarang Barat',coord:'6,968° LS, 110,352° BT',
+    mx:132,my:130,desc:'Zona pesisir barat dengan lapisan aluvial lebih tipis'
+  },
+  {
+    n:'Subsidensi tertinggi',s:'B061',sub:7.796,
+    loc:'Genuk – Sayung (Semarang–Demak)',coord:'6,952° LS, 110,482° BT',
+    mx:332,my:116,desc:'Koridor industri Kaligawe–Sayung dengan konsolidasi tanah & ekstraksi air tanah tinggi'
+  },
+  {
+    n:'Subsidensi Rahili dkk.',s:'Tanjung Emas',sub:9.03,
+    loc:'Pelabuhan Tanjung Emas, Semarang',coord:'6,946° LS, 110,422° BT',
+    mx:234,my:105,desc:'Kawasan pelabuhan & lahan reklamasi pesisir utara Semarang'
+  }
+];
+
+const INSP_DATA = {
+  slr: {
+    icon: '🛰️',
+    title: 'Sea Level Rise (+0,552 cm/tahun) — Gerak Muka Laut Absolut',
+    desc: 'Diukur oleh satelit altimetri terhadap kerangka referensi global. Lihat kapsul biru & garis penunjuk biru pada mistar elevasi di tengah pantai yang naik ke atas 0 cm (+13,8 cm dalam 25 tahun).'
+  },
+  sub: {
+    icon: '📡',
+    title: 'Land Subsidence (1,795–9,03 cm/tahun) — Penurunan Muka Tanah',
+    desc: 'Diukur oleh stasiun GNSS di darat akibat kompaksi lapisan lempung aluvial lunak & pengambilan air tanah. Lihat kapsul merah & garis penunjuk merah yang turun ke bawah mistar 0 cm.'
+  },
+  rel: {
+    icon: '📏',
+    title: 'Kenaikan Muka Air Relatif (SLR + Subsidence) — Terbaca di Tide Gauge',
+    desc: 'Rambu pasut (tide gauge) dan tanggul berdiri di atas tanah yang ikut amblas. Karena itu, rambu pasut merasakan gabungan naiknya air laut dan turunnya tanah secara bersamaan.'
+  },
+  drain: {
+    icon: '🌊',
+    title: 'Saluran Drainase Polder & Limpasan Rob (Overtopping)',
+    desc: 'Saat sisa jagaan tanggul habis (< 0 cm), pasang tertinggi (HHWL +58 cm) melimpasi puncak tanggul dan menggenangi saluran drainase serta permukiman di balik tanggul.'
+  }
+};
+
+let t=0,sc=1,F0=100,spd=2,playing=false,last=0,show3dLabels=true,activeInsp='slr';
+const fmt=(v,d=0)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+$('seg').innerHTML=SC.map((s,i)=>`<button data-i="${i}" aria-pressed="${i===sc}">${s.n} (${s.s})<small>${s.loc} • −${fmt(s.sub,s.sub<8?3:2)} cm/thn</small></button>`).join('');
+
+function setInsp(k){
+  activeInsp = k;
+  [...$('inspPills').children].forEach(b=>b.setAttribute('aria-pressed', b.dataset.k===k));
+  const d = INSP_DATA[k];
+  $('inspIcon').textContent = d.icon;
+  $('inspTitle').textContent = d.title;
+  $('inspDesc').textContent = d.desc;
+}
+$('inspPills').addEventListener('click', e=>{
+  const b = e.target.closest('button');
+  if(b) setInsp(b.dataset.k);
+});
+
+function toggleLabels(){
+  show3dLabels = !show3dLabels;
+  $('btnLabels').classList.toggle('active', show3dLabels);
+  if(slrSprite){
+    slrSprite.visible = show3dLabels;
+    subSprite.visible = show3dLabels;
+    relSprite.visible = show3dLabels;
+    dikeSprite.visible = show3dLabels;
+  }
+}
+
+/* ==================== 1. PETA LOKASI GEOSPASIAL ==================== */
+function drawMap(){
+  const S=SC[sc],cs=SLR*t,cl=S.sub*t,fb=F0-(S.sub+SLR)*t;
+  const floodExpand = Math.min(32, (cs+cl)*0.14);
+  let m='';
+  m+=`<defs>
+    <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="floodGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dc2626" stop-opacity="${fb<0?0.48:0.24}"/>
+      <stop offset="100%" stop-color="#dc2626" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>`;
+  m+=`<rect x="0" y="0" width="520" height="225" fill="var(--sea)"/>`;
+  m+=`<rect x="0" y="0" width="520" height="145" fill="url(#seaGrad)"/>`;
+
+  m+=`<path d="M0,72 Q140,92 260,68 T520,42" fill="none" stroke="var(--up)" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  m+=`<path d="M0,40 Q160,60 300,36 T520,18" fill="none" stroke="var(--up)" stroke-opacity="0.16" stroke-width="1.2"/>`;
+
+  m+=`<path d="M0,136 Q120,130 215,104 L245,100 Q310,118 395,95 L520,68 L520,${98+floodExpand} L395,${124+floodExpand} Q310,${145+floodExpand} 235,${128+floodExpand} L0,${154+floodExpand} Z" fill="url(#floodGrad)"/>`;
+
+  m+=`<path d="M0,136 Q120,130 215,104 L245,100 Q310,118 395,95 L520,68 L520,225 L0,225 Z" fill="var(--land)" stroke="var(--coast)" stroke-width="2.5"/>`;
+
+  m+=`<path d="M190,110 Q184,160 172,225" fill="none" stroke="var(--up)" stroke-width="2.2" opacity="0.6"/>`;
+  m+=`<path d="M268,108 Q272,160 262,225" fill="none" stroke="var(--up)" stroke-width="2.2" opacity="0.6"/>`;
+  m+=`<path d="M366,101 Q378,160 388,225" fill="none" stroke="var(--up)" stroke-width="1.8" opacity="0.5"/>`;
+
+  m+=`<path d="M245,100 Q315,113 395,95" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" opacity="0.8"/>`;
+  m+=`<text x="315" y="96" text-anchor="middle" font-size="9.5" font-weight="700" fill="#15803d">Koridor Tanggul Laut</text>`;
+
+  m+=`<path d="M0,156 Q140,148 235,130 Q330,134 422,116 L520,98" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 3"/>`;
+  m+=`<text x="458" y="91" font-size="10" font-weight="700" fill="#b45309">Jalur Pantura</text>`;
+
+  m+=`<text x="24" y="28" font-size="12" font-weight="700" font-style="italic" fill="var(--up)">LAUT JAWA</text>`;
+  m+=`<text x="112" y="194" font-size="11.5" font-weight="700" fill="var(--mute)">KOTA SEMARANG</text>`;
+  m+=`<text x="405" y="176" font-size="11.5" font-weight="700" fill="var(--mute)">KAB. DEMAK</text>`;
+  m+=`<text x="336" y="142" font-size="10" font-weight="600" fill="var(--mute)">Sayung</text>`;
+
+  m+=`<g transform="translate(490,26)"><circle r="13" fill="var(--card)" opacity="0.9" stroke="var(--line)"/><path d="M0,-9 L3,2 L0,0 L-3,2 Z" fill="var(--down)"/><text y="10" text-anchor="middle" font-size="8" font-weight="700">U</text></g>`;
+  m+=`<g transform="translate(14,208)"><line x1="0" y1="0" x2="55" y2="0" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><text x="27" y="-5" text-anchor="middle" font-size="9" font-weight="600" fill="var(--ink)">±5 km</text></g>`;
+
+  SC.forEach((pt,idx)=>{
+    const active = idx===sc;
+    const r = active ? 7.5 : 5.5;
+    const col = active ? 'var(--down)' : 'var(--ink)';
+    m+=`<g class="map-pin" data-i="${idx}" transform="translate(${pt.mx},${pt.my})">`;
+    if(active){
+      m+=`<circle r="17" fill="var(--down)" opacity="0.22"/>`;
+      m+=`<circle r="11" fill="none" stroke="var(--down)" stroke-width="1.6"/>`;
+    }
+    m+=`<circle r="${r}" fill="${col}" stroke="var(--card)" stroke-width="2.2"/>`;
+    const ly = idx===2 ? -13 : (idx===1 ? -13 : 19);
+    m+=`<text x="0" y="${ly}" text-anchor="middle" font-size="11" font-weight="700" fill="${active?'var(--down)':'var(--ink)'}">${pt.s} (${fmt(pt.sub,1)})</text>`;
+    m+=`</g>`;
+  });
+
+  $('mapSvg').innerHTML=m;
+  $('locTitle').textContent=`📍 ${S.s} • ${S.loc}`;
+  $('locCoord').textContent=S.coord;
+}
+
+$('mapSvg').addEventListener('click',e=>{
+  const pin=e.target.closest('.map-pin');
+  if(pin)pick(+pin.dataset.i);
+});
+
+/* ==================== 2. VISUALISASI 3D ORGANIK & MISTAR SENTIMETER ==================== */
+let scene3d, camera3d, renderer3d, controls3d;
+let seaMesh, seaBaseVerts, hhwlLine, landGroup, dikeMesh, dikeCrest, floodMesh, canalWater, satGroup;
+let slrSprite, subSprite, relSprite, dikeSprite, rulerMesh, ghostLandLine;
+let slrBar, subBar, slrPointer, subPointer;
+let lastSlrTxt = '', lastSubTxt = '', lastRelTxt = '', lastDikeTxt = '';
+
+const CM_TO_UNIT = 0.01;
+let lastDikeH = -1;
+
+function createLabelSprite(wPx=660, hPx=165, scaleX=4.4, scaleY=1.1){
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false});
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(scaleX, scaleY, 1);
+  sprite.renderOrder = 30;
+  sprite.userData = {canvas, tex, wPx, hPx};
+  return sprite;
+}
+
+function drawLabelSprite(sprite, title, valueText, bgHex, borderHex, textHex='#ffffff'){
+  const {canvas, tex, wPx, hPx} = sprite.userData;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, wPx, hPx);
+
+  const pad = 12;
+  const x = pad, y = pad, w = wPx - pad*2, h = hPx - pad*2;
+  const r = h / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.arc(x+w-r, y+r, r, -Math.PI/2, Math.PI/2);
+  ctx.lineTo(x+r, y+h);
+  ctx.arc(x+r, y+r, r, Math.PI/2, -Math.PI/2);
+  ctx.closePath();
+
+  ctx.fillStyle = bgHex;
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = borderHex;
+  ctx.stroke();
+
+  ctx.fillStyle = textHex;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if(valueText){
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.globalAlpha = 0.92;
+    ctx.fillText(title, wPx/2, hPx*0.34);
+    ctx.globalAlpha = 1;
+    ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(valueText, wPx/2, hPx*0.69);
+  }else{
+    ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(title, wPx/2, hPx*0.51);
+  }
+  ctx.restore();
+  tex.needsUpdate = true;
+}
+
+// Mistar Ukur Vertikal Sentimeter (+50 cm s.d. −230 cm) di tengah penampang
+function createRulerPlane(){
+  const wPx = 280, hPx = 700;
+  const canvas = document.createElement('canvas');
+  canvas.width = wPx;
+  canvas.height = hPx;
+  const ctx = canvas.getContext('2d');
+
+  // Panel latar semi-transparan membulat
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  ctx.beginPath();
+  ctx.roundRect(10, 10, wPx-20, hPx-20, 24);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)';
+  ctx.stroke();
+
+  // Rentang elevasi: +50 cm di atas sampai -230 cm di bawah (total 280 cm = 2.80 unit 3D)
+  const topCm = 50, botCm = -230, spanCm = topCm - botCm;
+  const yFromCm = cm => 30 + ((topCm - cm) / spanCm) * (hPx - 60);
+
+  // Garis tulang mistar
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(46, yFromCm(topCm));
+  ctx.lineTo(46, yFromCm(botCm));
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  for(let cm = 50; cm >= -225; cm -= 25){
+    const py = yFromCm(cm);
+    const isZero = cm === 0;
+    const isMajor = cm % 50 === 0;
+
+    ctx.strokeStyle = isZero ? '#facc15' : (cm > 0 ? '#38bdf8' : '#f87171');
+    ctx.lineWidth = isZero ? 5 : (isMajor ? 3 : 2);
+    ctx.beginPath();
+    ctx.moveTo(34, py);
+    ctx.lineTo(isMajor ? 68 : 56, py);
+    ctx.stroke();
+
+    if(isZero){
+      ctx.fillStyle = '#facc15';
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('0 cm (2026)', 76, py);
+    }else if(isMajor){
+      ctx.fillStyle = cm > 0 ? '#7dd3fc' : '#fca5a5';
+      ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText((cm > 0 ? `+${cm}` : `−${Math.abs(cm)}`) + ' cm', 76, py);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, side:THREE.DoubleSide, depthTest:false});
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 2.80), mat);
+  mesh.renderOrder = 22;
+  // Pusat plane berada di cm = (50 + (-230))/2 = -90 cm = -0.90 unit
+  mesh.position.set(0.0, -0.90, 4.06);
+  return mesh;
+}
+
+function buildOrganicDike(h){
+  const topW = 0.85;
+  const slopeRun = Math.max(0.45, h * 1.25);
+  const botW = topW + slopeRun * 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(botW, 0);
+  shape.quadraticCurveTo(botW - slopeRun*0.45, h*0.55, botW - slopeRun, h*0.96);
+  shape.quadraticCurveTo(botW/2, h*1.04, slopeRun, h*0.96);
+  shape.quadraticCurveTo(slopeRun*0.45, h*0.55, 0, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, {depth:7.8, bevelEnabled:true, bevelThickness:0.06, bevelSize:0.06, bevelSegments:3});
+  geo.translate(0, 0, -3.9);
+  return {geo, centerX: botW / 2, botW};
+}
+
+function init3D(){
+  const wrap = $('view3d-wrap');
+  const w = wrap.clientWidth || 640;
+  const h = wrap.clientHeight || 480;
+
+  scene3d = new THREE.Scene();
+  camera3d = new THREE.PerspectiveCamera(40, w/h, 0.1, 200);
+  // Posisi kamera dioptimalkan agar seluruh penampang + semua label masuk frame penuh!
+  camera3d.position.set(-1.6, 5.2, 18.8);
+
+  renderer3d = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer3d.setSize(w, h);
+  renderer3d.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer3d.shadowMap.enabled = true;
+  renderer3d.shadowMap.type = THREE.PCFSoftShadowMap;
+  wrap.appendChild(renderer3d.domElement);
+
+  controls3d = new THREE.OrbitControls(camera3d, renderer3d.domElement);
+  controls3d.enableDamping = true;
+  controls3d.dampingFactor = 0.07;
+  controls3d.maxPolarAngle = Math.PI * 0.49;
+  controls3d.minDistance = 8;
+  controls3d.maxDistance = 32;
+  controls3d.target.set(1.2, 0.5, 0);
+
+  // Pencahayaan lembut multi-arah
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.92);
+  scene3d.add(hemi);
+  const dir = new THREE.DirectionalLight(0xfffbeb, 0.85);
+  dir.position.set(-7, 19, 14);
+  dir.castShadow = true;
+  dir.shadow.mapSize.width = 1024;
+  dir.shadow.mapSize.height = 1024;
+  scene3d.add(dir);
+
+  // Garis Acuan MSL & Elevasi Awal 2026 (y = 0) melintang penuh di depan penampang
+  const basePts = [new THREE.Vector3(-8.8, 0, 4.03), new THREE.Vector3(11.8, 0, 4.03)];
+  const baseLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(basePts),
+    new THREE.LineDashedMaterial({color:0xfacc15, dashSize:0.32, gapSize:0.18})
+  );
+  baseLine.computeLineDistances();
+  scene3d.add(baseLine);
+
+  // Bayangan Kontur Tanah Awal 2026 (tetap di posisi awal saat tanah amblas)
+  const ghostPts = [
+    new THREE.Vector3(0.0, 0.02, 4.03),
+    new THREE.Vector3(5.0, 0.06, 4.03),
+    new THREE.Vector3(5.4, -0.42, 4.03),
+    new THREE.Vector3(6.0, -0.42, 4.03),
+    new THREE.Vector3(6.4, 0.06, 4.03),
+    new THREE.Vector3(11.8, 0.12, 4.03)
+  ];
+  ghostLandLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(ghostPts),
+    new THREE.LineDashedMaterial({color:0x64748b, dashSize:0.25, gapSize:0.18})
+  );
+  ghostLandLine.computeLineDistances();
+  ghostLandLine.visible = false;
+  scene3d.add(ghostLandLine);
+
+  // Mistar Elevasi Vertikal Sentimeter (+50 cm s.d. -230 cm) tepat di garis pantai
+  rulerMesh = createRulerPlane();
+  scene3d.add(rulerMesh);
+
+  // ==================== LAUT JAWA BERGELOMBANG HALUS ====================
+  const seaGeo = new THREE.BoxGeometry(9.6, 3.6, 7.8, 48, 1, 28);
+  seaGeo.translate(0, -1.8, 0);
+  seaBaseVerts = Float32Array.from(seaGeo.attributes.position.array);
+  const seaMat = new THREE.MeshPhysicalMaterial({
+    color:0x0284c7, transparent:true, opacity:0.78, roughness:0.16, metalness:0.06, clearcoat:0.4
+  });
+  seaMesh = new THREE.Mesh(seaGeo, seaMat);
+  seaMesh.position.set(-4.2, 0, 0);
+  scene3d.add(seaMesh);
+
+  // Garis Batas Pasang Tertinggi (HHWL = +58 cm di atas MSL laut)
+  const hhPts = [
+    new THREE.Vector3(-9.0, 0, 3.94),
+    new THREE.Vector3(0.6, 0, 3.94),
+    new THREE.Vector3(0.6, 0, -3.94),
+    new THREE.Vector3(-9.0, 0, -3.94),
+    new THREE.Vector3(-9.0, 0, 3.94)
+  ];
+  hhwlLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(hhPts),
+    new THREE.LineBasicMaterial({color:0xfacc15})
+  );
+  hhwlLine.position.y = HH * CM_TO_UNIT;
+  scene3d.add(hhwlLine);
+
+  // Satelit Altimetri
+  satGroup = new THREE.Group();
+  const satBus = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.36, 0.65, 16),
+    new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.5, roughness:0.3})
+  );
+  const dish = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI*2, Math.PI*0.55, Math.PI*0.45),
+    new THREE.MeshStandardMaterial({color:0x38bdf8, metalness:0.7, roughness:0.2, side:THREE.DoubleSide})
+  );
+  dish.position.y = -0.32;
+  const panelGeo = new THREE.BoxGeometry(1.45, 0.04, 0.42);
+  const panelMat = new THREE.MeshStandardMaterial({color:0x1d4ed8, emissive:0x1e3a8a, emissiveIntensity:0.35});
+  const pLeft = new THREE.Mesh(panelGeo, panelMat); pLeft.position.x = -1.1;
+  const pRight = new THREE.Mesh(panelGeo, panelMat); pRight.position.x = 1.1;
+  satGroup.add(satBus, dish, pLeft, pRight);
+  satGroup.position.set(-4.8, 6.2, 0);
+  scene3d.add(satGroup);
+
+  const radarGeo = new THREE.CylinderGeometry(0.03, 0.42, 6.2, 16, 1, true);
+  radarGeo.translate(0, -3.1, 0);
+  const radarBeam = new THREE.Mesh(radarGeo, new THREE.MeshBasicMaterial({color:0x38bdf8, transparent:true, opacity:0.18, side:THREE.DoubleSide}));
+  satGroup.add(radarBeam);
+
+  // ==================== DARATAN BERKONTUR & STRATIGRAFI TANAH ====================
+  landGroup = new THREE.Group();
+  scene3d.add(landGroup);
+
+  // 1. Lapisan Tanah Bawah Dalam
+  const deepShape = new THREE.Shape();
+  deepShape.moveTo(-9.0, -3.6);
+  deepShape.lineTo(12.0, -3.6);
+  deepShape.lineTo(12.0, -1.65);
+  deepShape.bezierCurveTo(6.0, -1.5, -1.0, -2.1, -9.0, -3.3);
+  deepShape.closePath();
+  const deepGeo = new THREE.ExtrudeGeometry(deepShape, {depth:7.8, bevelEnabled:false});
+  deepGeo.translate(0, 0, -3.9);
+  landGroup.add(new THREE.Mesh(deepGeo, new THREE.MeshStandardMaterial({color:0x5c4738, roughness:0.95})));
+
+  // 2. Lapisan Aluvial Lunak & Akuifer
+  const alluvialShape = new THREE.Shape();
+  alluvialShape.moveTo(-9.0, -3.3);
+  alluvialShape.bezierCurveTo(-1.0, -2.1, 6.0, -1.5, 12.0, -1.65);
+  alluvialShape.lineTo(12.0, -0.12);
+  alluvialShape.lineTo(6.4, -0.15);
+  alluvialShape.lineTo(6.0, -0.58);
+  alluvialShape.lineTo(5.4, -0.58);
+  alluvialShape.lineTo(5.0, -0.15);
+  alluvialShape.bezierCurveTo(1.5, -0.12, -1.5, -0.95, -9.0, -3.15);
+  alluvialShape.closePath();
+  const alluvialGeo = new THREE.ExtrudeGeometry(alluvialShape, {depth:7.8, bevelEnabled:false});
+  alluvialGeo.translate(0, 0, -3.9);
+  landGroup.add(new THREE.Mesh(alluvialGeo, new THREE.MeshStandardMaterial({color:0x856348, roughness:0.9})));
+
+  // 3. Lapisan Permukaan Rumput & Saluran Drainase
+  const topShape = new THREE.Shape();
+  topShape.moveTo(-9.0, -3.15);
+  topShape.bezierCurveTo(-1.8, -0.95, -0.5, -0.05, 0.2, 0.02);
+  topShape.lineTo(5.0, 0.06);
+  topShape.lineTo(5.4, -0.42);
+  topShape.lineTo(6.0, -0.42);
+  topShape.lineTo(6.4, 0.06);
+  topShape.lineTo(12.0, 0.12);
+  topShape.lineTo(12.0, -0.12);
+  topShape.lineTo(6.4, -0.15);
+  topShape.lineTo(6.0, -0.58);
+  topShape.lineTo(5.4, -0.58);
+  topShape.lineTo(5.0, -0.15);
+  topShape.bezierCurveTo(1.5, -0.12, -1.5, -0.95, -9.0, -3.15);
+  topShape.closePath();
+  const topGeo = new THREE.ExtrudeGeometry(topShape, {depth:7.8, bevelEnabled:false});
+  topGeo.translate(0, 0, -3.9);
+  const topMesh = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({color:0x5b8249, roughness:0.85}));
+  topMesh.receiveShadow = true;
+  landGroup.add(topMesh);
+
+  // Air di dalam Saluran Drainase Polder
+  canalWater = new THREE.Mesh(
+    new THREE.BoxGeometry(0.66, 0.24, 7.78),
+    new THREE.MeshPhysicalMaterial({color:0x0369a1, transparent:true, opacity:0.82, roughness:0.15})
+  );
+  canalWater.position.set(5.7, -0.28, 0);
+  landGroup.add(canalWater);
+
+  // Tanggul Laut Melengkung Organik
+  dikeMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({color:0x94a3b8, roughness:0.82})
+  );
+  dikeMesh.position.set(0.25, 0.02, 0);
+  dikeMesh.castShadow = true;
+  dikeMesh.receiveShadow = true;
+  landGroup.add(dikeMesh);
+
+  const crestGeo = new THREE.CylinderGeometry(0.06, 0.06, 7.82, 12);
+  crestGeo.rotateX(Math.PI/2);
+  dikeCrest = new THREE.Mesh(crestGeo, new THREE.MeshStandardMaterial({color:0x16a34a}));
+  landGroup.add(dikeCrest);
+
+  // Batu Pemecah Gelombang (Riprap)
+  const rockGeo = new THREE.DodecahedronGeometry(0.18, 0);
+  const rockMat = new THREE.MeshStandardMaterial({color:0x64748b, roughness:0.9});
+  for(let rz=-3.4; rz<=3.4; rz+=0.48){
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.set(0.22 + (Math.sin(rz*3)*0.08), 0.14, rz);
+    rock.rotation.set(rz, rz*1.5, 0);
+    rock.scale.set(1.2, 0.85, 1.1);
+    landGroup.add(rock);
+  }
+
+  // Dermaga & Rambu Pasut (Tide Gauge)
+  const pierDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 0.08, 0.65),
+    new THREE.MeshStandardMaterial({color:0x92400e, roughness:0.85})
+  );
+  pierDeck.position.set(-0.35, 0.65, 2.5);
+  landGroup.add(pierDeck);
+
+  [-1.2, -0.4, 0.3].forEach(px=>{
+    const pile = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 1.6, 10),
+      new THREE.MeshStandardMaterial({color:0x475569})
+    );
+    pile.position.set(px, 0.0, 2.5);
+    landGroup.add(pile);
+  });
+
+  const tgPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 3.4, 12),
+    new THREE.MeshStandardMaterial({color:0xfef08a})
+  );
+  tgPole.position.set(-1.35, 1.2, 2.5);
+  const tgBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.28, 0.22),
+    new THREE.MeshStandardMaterial({color:0xf59e0b})
+  );
+  tgBox.position.set(-1.35, 2.85, 2.5);
+  landGroup.add(tgPole, tgBox);
+
+  // Jalan Raya Pantura
+  const road = new THREE.Mesh(
+    new THREE.BoxGeometry(1.35, 0.04, 7.82),
+    new THREE.MeshStandardMaterial({color:0x334155, roughness:0.8})
+  );
+  road.position.set(4.2, 0.07, 0);
+  landGroup.add(road);
+
+  for(let mz=-3.2; mz<=3.2; mz+=1.1){
+    const mark = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.01, 0.45),
+      new THREE.MeshBasicMaterial({color:0xf8fafc})
+    );
+    mark.position.set(4.2, 0.095, mz);
+    landGroup.add(mark);
+  }
+
+  // Pilar Stasiun CORS GNSS
+  const gnssPillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.16, 1.65, 16),
+    new THREE.MeshStandardMaterial({color:0xf1f5f9, roughness:0.4})
+  );
+  gnssPillar.position.set(10.5, 0.92, -2.3);
+  const gnssPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16),
+    new THREE.MeshStandardMaterial({color:0x94a3b8})
+  );
+  gnssPlate.position.set(10.5, 1.75, -2.3);
+  const gnssDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.23, 18, 12, 0, Math.PI*2, 0, Math.PI/2),
+    new THREE.MeshStandardMaterial({color:0xdc2626})
+  );
+  gnssDome.position.set(10.5, 1.77, -2.3);
+  landGroup.add(gnssPillar, gnssPlate, gnssDome);
+
+  // Figur Manusia
+  function addPerson(x, z){
+    const p = new THREE.Group();
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.85, 10), new THREE.MeshStandardMaterial({color:0x1e3a8a}));
+    legs.position.y = 0.425;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.62, 10), new THREE.MeshStandardMaterial({color:0xf97316}));
+    torso.position.y = 1.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), new THREE.MeshStandardMaterial({color:0xfde68a}));
+    head.position.y = 1.58;
+    p.add(legs, torso, head);
+    p.position.set(x, 0.08, z);
+    landGroup.add(p);
+  }
+  addPerson(3.3, 2.3);
+
+  // Rumah Permukiman Pantura
+  function addHouse(x, z, w, wallH, d, roofCol){
+    const g = new THREE.Group();
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(w+0.2, 0.25, d+0.4),
+      new THREE.MeshStandardMaterial({color:0xcbd5e1, roughness:0.8})
+    );
+    plinth.position.y = 0.125;
+
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(w, wallH, d),
+      new THREE.MeshStandardMaterial({color:0xf8fafc, roughness:0.65})
+    );
+    wall.position.y = 0.25 + wallH / 2;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 2.05, 0.08),
+      new THREE.MeshStandardMaterial({color:0x78350f})
+    );
+    door.position.set(-w*0.2, 1.27, d/2 + 0.02);
+
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 1.0, 0.08),
+      new THREE.MeshStandardMaterial({color:0x38bdf8, roughness:0.15})
+    );
+    win.position.set(w*0.22, 1.75, d/2 + 0.02);
+
+    const roofH = 1.4;
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(w, d) * 0.82, roofH, 4),
+      new THREE.MeshStandardMaterial({color:roofCol, roughness:0.75})
+    );
+    roof.position.y = 0.25 + wallH + roofH / 2;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+
+    g.add(plinth, wall, door, win, roof);
+    g.position.set(x, 0.08, z);
+    landGroup.add(g);
+  }
+  addHouse(8.1, -1.7, 2.5, 3.0, 2.5, 0xb91c1c);
+  addHouse(8.5, 1.7, 2.7, 3.2, 2.6, 0xc2410c);
+
+  // Pohon Kelapa Melengkung & Mangrove
+  function addPalmTree(x, z, bend=0.45){
+    const g = new THREE.Group();
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(bend*0.4, 1.5, 0.1),
+      new THREE.Vector3(bend, 3.1, -0.1)
+    ]);
+    const trunk = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 12, 0.11, 8, false),
+      new THREE.MeshStandardMaterial({color:0x6b4423, roughness:0.9})
+    );
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    const topPt = curve.getPoint(1);
+    const leafMat = new THREE.MeshStandardMaterial({color:0x15803d, roughness:0.7});
+    for(let a=0; a<6; a++){
+      const ang = (a / 6) * Math.PI * 2;
+      const frondCurve = new THREE.CatmullRomCurve3([
+        topPt,
+        new THREE.Vector3(topPt.x + Math.cos(ang)*0.65, topPt.y + 0.35, topPt.z + Math.sin(ang)*0.65),
+        new THREE.Vector3(topPt.x + Math.cos(ang)*1.25, topPt.y - 0.15, topPt.z + Math.sin(ang)*1.25)
+      ]);
+      const frond = new THREE.Mesh(new THREE.TubeGeometry(frondCurve, 8, 0.08, 6, false), leafMat);
+      g.add(frond);
+    }
+    g.position.set(x, 0.08, z);
+    landGroup.add(g);
+  }
+  addPalmTree(3.2, -2.4, 0.5);
+  addPalmTree(10.4, 2.4, -0.4);
+
+  function addMangrove(x, z){
+    const g = new THREE.Group();
+    const rootMat = new THREE.MeshStandardMaterial({color:0x5c4033});
+    for(let i=0;i<5;i++){
+      const a = i * Math.PI * 0.4;
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 6), rootMat);
+      r.position.set(Math.cos(a)*0.22, 0.4, Math.sin(a)*0.22);
+      r.rotation.z = Math.cos(a)*0.35;
+      r.rotation.x = -Math.sin(a)*0.35;
+      g.add(r);
+    }
+    const folMat = new THREE.MeshStandardMaterial({color:0x166534, roughness:0.8});
+    [[0,1.2,0,0.62],[-0.35,1.05,0.2,0.48],[0.32,1.1,-0.18,0.5]].forEach(([fx,fy,fz,fr])=>{
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(fr, 1), folMat);
+      puff.position.set(fx, fy, fz);
+      puff.castShadow = true;
+      g.add(puff);
+    });
+    g.position.set(x, -0.02, z);
+    landGroup.add(g);
+  }
+  addMangrove(-0.4, -2.5);
+  addMangrove(-0.2, -1.2);
+
+  // Genangan Banjir Rob di Balik Tanggul
+  const floodGeo = new THREE.BoxGeometry(9.6, 1, 7.76);
+  floodGeo.translate(0, 0.5, 0);
+  const floodMat = new THREE.MeshPhysicalMaterial({
+    color:0x0369a1, transparent:true, opacity:0.74, roughness:0.15
+  });
+  floodMesh = new THREE.Mesh(floodGeo, floodMat);
+  floodMesh.position.set(7.1, 0, 0);
+  floodMesh.visible = false;
+  scene3d.add(floodMesh);
+
+  /* ==================== INDIKATOR DIMENSI & CALLOUT KAPSUL 3D (TERLIHAT PENUH!) ==================== */
+  // 1. Batang ukur & garis penunjuk kenaikan muka laut (Sea Level Rise)
+  const slrBarGeo = new THREE.CylinderGeometry(0.075, 0.075, 1, 14);
+  slrBarGeo.translate(0, 0.5, 0);
+  slrBar = new THREE.Mesh(slrBarGeo, new THREE.MeshBasicMaterial({color:0x0284c7}));
+  slrBar.position.set(-1.3, 0, 4.08);
+  scene3d.add(slrBar);
+
+  slrPointer = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.05), new THREE.MeshBasicMaterial({color:0x38bdf8}));
+  slrPointer.position.set(-1.3, 0, 4.08);
+  scene3d.add(slrPointer);
+
+  // 2. Batang ukur & garis penunjuk penurunan tanah (Land Subsidence)
+  const subBarGeo = new THREE.CylinderGeometry(0.075, 0.075, 1, 14);
+  subBarGeo.translate(0, -0.5, 0);
+  subBar = new THREE.Mesh(subBarGeo, new THREE.MeshBasicMaterial({color:0xdc2626}));
+  subBar.position.set(1.6, 0, 4.08);
+  scene3d.add(subBar);
+
+  subPointer = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.05, 0.05), new THREE.MeshBasicMaterial({color:0xf87171}));
+  subPointer.position.set(1.6, 0, 4.08);
+  scene3d.add(subPointer);
+
+  // 3. Sprite Kapsul Label 3D — Ditempatkan tepat di dalam frame kamera utama!
+  slrSprite = createLabelSprite(680, 170, 4.4, 1.1);
+  slrSprite.position.set(-3.4, 1.35, 4.1);
+  scene3d.add(slrSprite);
+
+  subSprite = createLabelSprite(700, 170, 4.6, 1.1);
+  subSprite.position.set(3.8, -0.75, 4.1);
+  scene3d.add(subSprite);
+
+  relSprite = createLabelSprite(620, 150, 3.9, 0.94);
+  relSprite.position.set(-1.4, 3.65, 2.5);
+  scene3d.add(relSprite);
+
+  dikeSprite = createLabelSprite(540, 136, 3.5, 0.88);
+  dikeSprite.position.set(1.8, 2.5, 2.8);
+  scene3d.add(dikeSprite);
+
+  if(window.ResizeObserver){
+    new ResizeObserver(()=>onResize3D()).observe(wrap);
+  }
+  window.addEventListener('resize', onResize3D);
+  requestAnimationFrame(onResize3D);
+  animate3D();
+}
+
+function onResize3D(){
+  const wrap = $('view3d-wrap');
+  if(!wrap || !renderer3d) return;
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  if(!w || !h) return;
+  camera3d.aspect = w/h;
+  camera3d.updateProjectionMatrix();
+  renderer3d.setSize(w, h);
+}
+
+function setCam(mode){
+  if(!camera3d || !controls3d) return;
+  if(mode==='iso'){
+    camera3d.position.set(-1.6, 5.2, 18.8);
+    controls3d.target.set(1.2, 0.5, 0);
+  }else if(mode==='side'){
+    camera3d.position.set(1.2, 1.2, 21.0);
+    controls3d.target.set(1.2, 0.4, 0);
+  }else if(mode==='top'){
+    camera3d.position.set(1.2, 21.0, 3.0);
+    controls3d.target.set(1.2, 0, 0);
+  }
+  controls3d.update();
+}
+
+function update3D(){
+  if(!seaMesh) return;
+  const S = SC[sc];
+  const cs = SLR * t;
+  const cl = S.sub * t;
+  const crel = cs + cl;
+  const fb = F0 - crel;
+  const totalDikeCm = HH + F0;
+
+  const seaY = cs * CM_TO_UNIT;
+  const landY = -cl * CM_TO_UNIT;
+  const hhY = (cs + HH) * CM_TO_UNIT;
+  const dikeH = Math.max(0.14, totalDikeCm * CM_TO_UNIT);
+
+  seaMesh.position.y = seaY;
+  hhwlLine.position.y = hhY;
+
+  landGroup.position.y = landY;
+  ghostLandLine.visible = cl > 1.0;
+
+  let dikeCenterX = 1.4;
+  if(Math.abs(dikeH - lastDikeH) > 0.001){
+    lastDikeH = dikeH;
+    const built = buildOrganicDike(dikeH);
+    dikeMesh.geometry.dispose();
+    dikeMesh.geometry = built.geo;
+    dikeCenterX = built.centerX;
+    dikeCrest.position.set(0.25 + dikeCenterX, 0.02 + dikeH, 0);
+    dikeSprite.userData.centerX = dikeCenterX;
+  }else if(dikeSprite.userData.centerX){
+    dikeCenterX = dikeSprite.userData.centerX;
+  }
+  dikeCrest.material.color.setHex(fb < 0 ? 0xdc2626 : (fb < 30 ? 0xf59e0b : 0x16a34a));
+
+  const canalFill = Math.min(0.46, 0.18 + cl * 0.002);
+  canalWater.scale.y = canalFill / 0.24;
+  canalWater.position.y = -0.42 + canalFill / 2;
+
+  if(fb < 0 && hhY > (landY + 0.06)){
+    floodMesh.visible = true;
+    floodMesh.position.y = landY + 0.07;
+    const floodDepth = Math.max(0.04, hhY - (landY + 0.07));
+    floodMesh.scale.y = floodDepth;
+  }else{
+    floodMesh.visible = false;
+  }
+
+  // Update batang ukur & garis penunjuk ke mistar sentimeter
+  slrBar.visible = seaY > 0.005;
+  slrBar.scale.y = Math.max(0.001, seaY);
+  slrPointer.position.y = seaY;
+  slrSprite.position.set(-3.4, Math.max(1.2, seaY + 1.05), 4.1);
+
+  subBar.visible = cl > 0.2;
+  subBar.scale.y = Math.max(0.001, cl * CM_TO_UNIT);
+  subPointer.position.y = landY;
+  // Jaga agar kapsul Land Subsidence selalu terlihat jelas di dalam bingkai bawah
+  subSprite.position.set(3.8, Math.max(-1.65, Math.min(-0.65, landY - 0.52)), 4.1);
+
+  relSprite.position.set(-1.4, Math.max(2.3, landY + 3.65), 2.5);
+  dikeSprite.position.set(0.25 + dikeCenterX + 0.5, Math.max(1.3, landY + dikeH + 0.85), 2.8);
+
+  // Redraw tekstur kapsul dengan informasi eksplisit berapa cm naik & turun
+  const slrValStr = `Naik +${fmt(cs,1)} cm`;
+  if(slrValStr !== lastSlrTxt){
+    lastSlrTxt = slrValStr;
+    drawLabelSprite(slrSprite, 'SEA LEVEL RISE (ALTIMETRI)', slrValStr, 'rgba(3, 105, 161, 0.95)', '#38bdf8', '#ffffff');
+  }
+
+  const subValStr = `Turun −${fmt(cl,1)} cm`;
+  if(subValStr !== lastSubTxt){
+    lastSubTxt = subValStr;
+    drawLabelSprite(subSprite, 'LAND SUBSIDENCE (GNSS)', subValStr, 'rgba(185, 28, 28, 0.95)', '#fca5a5', '#ffffff');
+  }
+
+  const relValStr = `Relatif +${fmt(crel,1)} cm`;
+  if(relValStr !== lastRelTxt){
+    lastRelTxt = relValStr;
+    drawLabelSprite(relSprite, 'TIDE GAUGE (GABUNGAN)', relValStr, 'rgba(180, 83, 9, 0.95)', '#fbbf24', '#ffffff');
+  }
+
+  const dikeValStr = fb < 0 ? `Terlampaui ${fmt(-fb,0)} cm` : `Jagaan ${fmt(fb,0)} cm`;
+  if(dikeValStr !== lastDikeTxt){
+    lastDikeTxt = dikeValStr;
+    const bg = fb < 0 ? 'rgba(153, 27, 27, 0.95)' : (fb < 30 ? 'rgba(180, 83, 9, 0.95)' : 'rgba(22, 101, 52, 0.95)');
+    const bd = fb < 0 ? '#f87171' : (fb < 30 ? '#fbbf24' : '#4ade80');
+    drawLabelSprite(dikeSprite, 'JAGAAN TANGGUL', dikeValStr, bg, bd, '#ffffff');
+  }
+
+  $('hud-sea').textContent = `▲ SLR Naik: +${fmt(cs,1)} cm`;
+  $('hud-rel').textContent = `◆ Relatif: +${fmt(crel,1)} cm`;
+  $('hud-gnss').textContent = `▼ Tanah Turun: −${fmt(cl,1)} cm`;
+}
+
+function animate3D(){
+  requestAnimationFrame(animate3D);
+  const now = Date.now() * 0.001;
+
+  if(seaMesh && seaBaseVerts){
+    const pos = seaMesh.geometry.attributes.position;
+    const arr = pos.array;
+    for(let i=0; i<arr.length; i+=3){
+      if(seaBaseVerts[i+1] > -0.1){
+        const vx = seaBaseVerts[i];
+        const vz = seaBaseVerts[i+2];
+        arr[i+1] = seaBaseVerts[i+1] + 0.038 * Math.sin(vx * 1.5 + now * 2.4) + 0.022 * Math.cos(vz * 1.7 + now * 1.8);
+      }
+    }
+    pos.needsUpdate = true;
+  }
+
+  if(satGroup){
+    satGroup.position.z = Math.sin(now * 1.1) * 2.1;
+  }
+  if(controls3d) controls3d.update();
+  if(renderer3d && scene3d && camera3d) renderer3d.render(scene3d, camera3d);
+}
+
+/* ==================== 3. GRAFIK AREA BERTUMPUK + LABEL CM ==================== */
+function chart(){
+  const S=SC[sc],W2=520,H2=215,ml=44,mr=14,mt=16,mb=24,top=260;
+  const X=v=>ml+v/25*(W2-ml-mr),Y=v=>mt+(top-v)/top*(H2-mt-mb);let s='';
+  for(const v of [0,50,100,150,200,250])s+=`<line x1="${ml}" x2="${W2-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v?'var(--line)':'var(--ink)'}"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`;
+  for(const y of [0,5,10,15,20,25])s+=`<text x="${X(y)}" y="${H2-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${2026+y}</text>`;
+  const n=Math.max(1,Math.round(t*4)),pts=[];for(let i=0;i<=n;i++)pts.push(t*i/n);
+  const sub=pts.map(v=>`${X(v)},${Y(S.sub*v)}`),tot=pts.map(v=>`${X(v)},${Y((S.sub+SLR)*v)}`);
+  s+=`<polygon points="${X(0)},${Y(0)} ${sub.join(' ')} ${X(t)},${Y(0)}" fill="var(--down)" opacity=".88"/>`;
+  s+=`<polygon points="${sub.join(' ')} ${tot.slice().reverse().join(' ')}" fill="var(--up)"/>`;
+  s+=`<line x1="${ml}" x2="${W2-mr}" y1="${Y(F0)}" y2="${Y(F0)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W2-mr}" y="${Y(F0)-6}" text-anchor="end" font-size="11" font-weight="700" fill="var(--ink)">batas jagaan awal ${F0} cm</text>`;
+
+  const cx = X(t), cySub = Y(S.sub*t), cyTot = Y((S.sub+SLR)*t);
+  s+=`<line x1="${cx}" x2="${cx}" y1="${mt}" y2="${H2-mb}" stroke="var(--ink)" opacity=".35"/>`;
+  s+=`<circle cx="${cx}" cy="${cyTot}" r="5" fill="var(--ink)"/>`;
+
+  // Anotasi cm langsung pada grafik agar terbaca seketika
+  if(t >= 1.5){
+    const anchor = t > 16 ? 'end' : 'start';
+    const dx = t > 16 ? -8 : 8;
+    s+=`<text x="${cx+dx}" y="${Math.min(cyTot-8, H2-mb-34)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="var(--up)">SLR naik: +${fmt(SLR*t,1)} cm</text>`;
+    s+=`<text x="${cx+dx}" y="${Math.max(cySub+14, mt+24)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="var(--down)">Tanah turun: −${fmt(S.sub*t,1)} cm</text>`;
+  }else{
+    s+=`<text x="${ml+10}" y="${Y(22)}" font-size="11" font-weight="700" fill="var(--mute)">Geser slider tahun untuk melihat kenaikan cm</text>`;
+  }
+  $('chart').innerHTML=s;
+}
+
+function cmp(){
+  $('cmpT').textContent=`Perbandingan Tiga Skenario pada Tahun ke-${fmt(t,1)} (klik untuk pilih)`;
+  $('cmp').innerHTML=SC.map((S,i)=>`<button data-i="${i}" aria-pressed="${i===sc}"><span><b>${S.n}</b><br><span style="color:var(--mute);font-size:11.5px">${S.s} (turun −${fmt(S.sub*t,0)} cm)</span></span><span class="trk"><i style="width:${S.sub*t/MAXC*100}%;background:var(--down)"></i><i style="width:${SLR*t/MAXC*100}%;background:var(--up)"></i></span><span class="t num">+${fmt((S.sub+SLR)*t,0)} cm</span></button>`).join('');
+}
+
+function side(){
+  const S=SC[sc],cs=SLR*t,cl=S.sub*t,crel=cs+cl,fb=F0-crel,N=F0/(S.sub+SLR),share=SLR/(S.sub+SLR)*100;
+  $('cSea').textContent='+'+fmt(cs,1)+' cm';
+  $('cLand').textContent='−'+fmt(cl,1)+' cm';
+  $('rLand').textContent=`−${fmt(S.sub,S.sub<8?3:2)} cm/tahun (${S.s})`;
+  $('cRel').textContent='+'+fmt(crel,1)+' cm';
+  $('cFb').textContent=(fb<0?'−':'')+fmt(Math.abs(fb))+' cm';
+  $('cFb').className='v num '+(fb<0?'d':(fb<30?'r':'g'));
+  $('rFb').textContent=`Tinggi tanggul ${58+F0} cm (HHWL + jagaan)`;
+
+  $('share').innerHTML=`<i class="sd" style="width:${100-share}%"></i><i class="su" style="width:${share}%"></i>`;
+  $('shl').innerHTML=`<span class="d">Tanah Turun: −${fmt(cl,1)} cm (${fmt(100-share,0)}%)</span><span class="u">Laut Naik: +${fmt(cs,1)} cm (${fmt(share,0)}%)</span>`;
+
+  $('msOvertop').textContent = F0===0 ? 'Langsung terlampaui (2026)' : (N<=25 ? `Tahun ${fmt(2026+N,0)} (ke-${fmt(N,1)})` : 'Aman hingga > 2051');
+  $('msRatio').textContent = `${fmt(S.sub/SLR,1)}× lebih cepat`;
+
+  $('stat').innerHTML=fb<0?`<span class="d">✕ Tanggul terlampaui (${S.loc} tergenang rob)</span>`:`<span class="g">✓ Tinggi jagaan masih aman dari HHWL</span>`;
+  $('verdict').textContent=`Pada tahun ${2026+Math.floor(t)} di ${S.s}, muka laut absolut naik +${fmt(cs,1)} cm sedangkan daratan turun −${fmt(cl,1)} cm (total relatif +${fmt(crel,1)} cm). `+(F0===0?'Tanpa tinggi jagaan awal, pasang tertinggi HHWL langsung melimpas.':(N<=25?`Tinggi jagaan ${fmt(F0)} cm habis pada ${fmt(2026+N,0)}.`:`Jagaan tanggul masih tersisa ${fmt(Math.max(fb,0))} cm.`));
+  $('yr').textContent=2026+Math.floor(t+1e-6);$('tt').textContent='tahun ke-'+fmt(t,1);$('slider').value=t;
+}
+
+function render(){
+  update3D();
+  drawMap();
+  chart();
+  cmp();
+  side();
+}
+
+function tick(ts){
+  if(!playing)return;
+  const dt=last?Math.min(100,ts-last):0;last=ts;
+  t=Math.min(25,t+dt/1000*spd);
+  render();
+  if(t>=25){stop();return;}
+  requestAnimationFrame(tick);
+}
+
+function stop(){
+  playing=false;
+  $('play').textContent='▶ Putar';
+  $('play').setAttribute('aria-label','Putar animasi');
+}
+
+function pick(i){
+  sc=i;
+  [...$('seg').children].forEach((x,k)=>x.setAttribute('aria-pressed',k===sc));
+  render();
+}
+
+$('play').addEventListener('click',()=>{if(playing){stop();return;}if(t>=25)t=0;playing=true;last=0;$('play').textContent='❚❚ Jeda';$('play').setAttribute('aria-label','Jeda animasi');requestAnimationFrame(tick);});
+$('slider').addEventListener('input',e=>{stop();t=+e.target.value;render();});
+$('reset').addEventListener('click',()=>{stop();t=0;render();});
+$('f0').addEventListener('input',e=>{F0=+e.target.value;$('f0o').textContent=F0+' cm';render();});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i);});
+$('cmp').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i);});
+$('spd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;spd=+b.dataset.s;[...$('spd').children].forEach(x=>x.setAttribute('aria-pressed',x===b));});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON'||e.target.tagName==='SUMMARY')return;if(e.key===' '){e.preventDefault();$('play').click();}});
+
+init3D();
+render();
+</script>
+</body>
+</html>
